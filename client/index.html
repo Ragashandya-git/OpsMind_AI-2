@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpsMind AI | Neural Dashboard</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --primary: #38bdf8;
+            --text: #f8fafc;
+            --accent: #7dd3fc;
+        }
+        body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 40px; margin: 0; }
+        .container { max-width: 1000px; margin: auto; }
+        h1 { font-size: 2.5rem; margin-bottom: 30px; border-bottom: 2px solid var(--primary); display: inline-block; }
+        
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .card { background: var(--card-bg); padding: 25px; border-radius: 12px; border: 1px solid #334155; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        .full-width { grid-column: span 2; }
+
+        h2 { color: var(--primary); margin-top: 0; font-size: 1.2rem; }
+        
+        input[type="file"], input[type="text"] { 
+            width: 100%; padding: 12px; margin-bottom: 15px; border-radius: 6px; 
+            border: 1px solid #475569; background: #0f172a; color: white; box-sizing: border-box;
+        }
+
+        button { 
+            background: var(--primary); color: #0f172a; border: none; padding: 12px 24px; 
+            border-radius: 6px; font-weight: 700; cursor: pointer; transition: 0.3s; width: 100%;
+        }
+        button:hover { background: var(--accent); transform: translateY(-2px); }
+
+        #status, #chatStatus { margin-top: 10px; font-size: 0.9rem; font-style: italic; color: var(--accent); }
+
+        /* Chat Area Styling */
+        .chat-response { 
+            margin-top: 20px; padding: 15px; background: #0f172a; border-radius: 8px; 
+            border-left: 4px solid var(--primary); display: none; 
+        }
+        .source-tag { font-size: 0.75rem; color: #94a3b8; display: block; margin-top: 10px; border-top: 1px solid #334155; padding-top: 5px; }
+
+        /* Memory Bank Styling */
+        .chunk-item { background: #0f172a; padding: 10px; border-radius: 6px; margin-top: 10px; font-size: 0.8rem; border: 1px solid #334155; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🧠 OpsMind AI</h1>
+
+    <div class="grid">
+        <div class="card">
+            <h2>1. Ingest Knowledge</h2>
+            <p style="font-size: 0.8rem; color: #94a3b8;">Upload your SOP or Manual (PDF)</p>
+            <input type="file" id="pdfFile" accept=".pdf">
+            <button onclick="uploadPDF()">Upload to Neural Brain</button>
+            <div id="status"></div>
+        </div>
+
+        <div class="card">
+            <h2>2. Neural Memory Bank</h2>
+            <button onclick="fetchChunks()" style="background: transparent; border: 1px solid var(--primary); color: var(--primary);">Refresh Database</button>
+            <div id="chunkList">
+                <p style="font-size: 0.8rem; color: #64748b;">(No chunks loaded. Ingest a file to see them here.)</p>
+            </div>
+        </div>
+
+        <div class="card full-width">
+            <h2>3. Query the Knowledge Base</h2>
+            <div style="display: flex; gap: 10px;">
+                <input type="text" id="userQuestion" placeholder="Ask anything about the uploaded documents...">
+                <button onclick="askAI()" style="width: 200px;">Ask AI</button>
+            </div>
+            <div id="chatStatus"></div>
+            
+            <div id="aiResponse" class="chat-response">
+                <strong style="color: var(--primary);">OpsMind AI:</strong>
+                <p id="responseText" style="line-height: 1.6;"></p>
+                <div id="sourceText" class="source-tag"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- API Logic ---
+
+    async function uploadPDF() {
+        const fileInput = document.getElementById('pdfFile');
+        const status = document.getElementById('status');
+        if (!fileInput.files[0]) return alert("Please select a PDF!");
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        status.innerText = "⏳ Extracting text & generating vectors...";
+        
+        try {
+            const res = await fetch('/api/ingest', { method: 'POST', body: formData });
+            const data = await res.json();
+            status.innerText = "✅ " + data.message;
+            fetchChunks(); // Automatically refresh view
+        } catch (err) {
+            status.innerText = "❌ Error uploading document.";
+        }
+    }
+
+    async function fetchChunks() {
+        const list = document.getElementById('chunkList');
+        try {
+            const res = await fetch('/api/view-chunks');
+            const chunks = await res.json();
+            
+            if(chunks.length === 0) return;
+
+            list.innerHTML = chunks.map(c => `
+                <div class="chunk-item">
+                    <strong>Source:</strong> ${c.metadata?.source || 'Doc'}<br>
+                    ${c.text.substring(0, 100)}...
+                </div>
+            `).join('');
+        } catch (err) {
+            console.log("Database not ready yet.");
+        }
+    }
+
+    async function askAI() {
+        const question = document.getElementById('userQuestion').value;
+        const chatStatus = document.getElementById('chatStatus');
+        const responseDiv = document.getElementById('aiResponse');
+        const responseText = document.getElementById('responseText');
+        const sourceText = document.getElementById('sourceText');
+
+        if (!question) return alert("Please enter a question!");
+
+        chatStatus.innerText = "🔍 Searching vectors & generating answer...";
+        responseDiv.style.display = "none";
+
+        try {
+            const res = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question })
+            });
+            const data = await res.json();
+            
+            chatStatus.innerText = "";
+            responseDiv.style.display = "block";
+            responseText.innerText = data.answer;
+            sourceText.innerText = "Sources used: " + [...new Set(data.sources)].join(', ');
+        } catch (err) {
+            chatStatus.innerText = "❌ AI could not find an answer.";
+        }
+    }
+
+    // Load database preview on page open
+    window.onload = fetchChunks;
+</script>
+
+</body>
+</html>
