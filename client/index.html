@@ -35,14 +35,14 @@
 
         #status, #chatStatus { margin-top: 10px; font-size: 0.9rem; font-style: italic; color: var(--accent); }
 
-        /* Chat Area Styling */
+       
         .chat-response { 
             margin-top: 20px; padding: 15px; background: #0f172a; border-radius: 8px; 
             border-left: 4px solid var(--primary); display: none; 
         }
         .source-tag { font-size: 0.75rem; color: #94a3b8; display: block; margin-top: 10px; border-top: 1px solid #334155; padding-top: 5px; }
 
-        /* Memory Bank Styling */
+        
         .chunk-item { background: #0f172a; padding: 10px; border-radius: 6px; margin-top: 10px; font-size: 0.8rem; border: 1px solid #334155; }
     </style>
 </head>
@@ -86,7 +86,6 @@
 </div>
 
 <script>
-    // --- API Logic ---
 
     async function uploadPDF() {
         const fileInput = document.getElementById('pdfFile');
@@ -102,7 +101,7 @@
             const res = await fetch('/api/ingest', { method: 'POST', body: formData });
             const data = await res.json();
             status.innerText = "✅ " + data.message;
-            fetchChunks(); // Automatically refresh view
+            fetchChunks(); 
         } catch (err) {
             status.innerText = "❌ Error uploading document.";
         }
@@ -156,7 +155,6 @@
         }
     }
 
-    // Load database preview on page open
     window.onload = fetchChunks;
 </script>
 
